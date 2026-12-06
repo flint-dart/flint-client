@@ -83,5 +83,43 @@ void main() {
 
       wsClient.dispose();
     });
+
+    test('stream() receives typed event and wildcard events', () async {
+      server.listen((request) async {
+        final socket = await WebSocketTransformer.upgrade(request);
+        socket.listen((data) {
+          // echo back as an event
+          socket.add('{"event":"custom:event","data":{"count":42}}');
+        });
+      });
+
+      final wsClient = FlintWebSocketClient(wsUrl);
+      await wsClient.connect();
+
+      final eventFuture =
+          wsClient.stream<Map<String, dynamic>>('custom:event').first;
+      final wildcardFuture = wsClient.stream<Map<String, dynamic>>('*').first;
+
+      wsClient.emit('trigger', {'hello': 'world'});
+
+      final eventData = await eventFuture.timeout(const Duration(seconds: 2));
+      expect(eventData['count'], 42);
+
+      final wildcardData =
+          await wildcardFuture.timeout(const Duration(seconds: 2));
+      expect(wildcardData['event'], 'custom:event');
+
+      wsClient.dispose();
+    });
+
+    test('FlintClient withBearerToken updates Authorization header', () {
+      final client = FlintClient(baseUrl: 'http://localhost:8080');
+      final authed = client.withBearerToken('my-token-123');
+
+      expect(authed.headers['Authorization'], 'Bearer my-token-123');
+
+      final unauthed = authed.withBearerToken(null);
+      expect(unauthed.headers.containsKey('Authorization'), isFalse);
+    });
   });
 }

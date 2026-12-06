@@ -49,9 +49,9 @@ class FlintWebSocketClient {
     this.heartbeatInterval = const Duration(seconds: 25),
     this.pongTimeout = const Duration(seconds: 30),
     this.maxReconnectAttempts = 5,
-  }) : _token = token,
-       _tokenProvider = tokenProvider,
-       _headers = {...?headers};
+  })  : _token = token,
+        _tokenProvider = tokenProvider,
+        _headers = {...?headers};
 
   String? get token => _token;
   Map<String, String> get headers => Map.unmodifiable(_headers);
@@ -276,16 +276,47 @@ class FlintWebSocketClient {
 
         if (event is String && event.isNotEmpty) {
           _emitLocal(event, messageData);
+          _emitLocal('*', decoded);
         } else {
           _emitLocal('message', decoded);
+          _emitLocal('*', decoded);
         }
       } else {
         _emitLocal('message', decoded);
+        _emitLocal('*', decoded);
       }
     } catch (_) {
       _emitLocal('message', data);
+      _emitLocal('*', data);
     }
   }
+
+  /// Returns a broadcast stream for the given [event] (defaults to `'*'` for all messages).
+  /// Automatically unregisters listener when stream subscription is cancelled.
+  Stream<T> stream<T>([String? event]) {
+    final controller = StreamController<T>.broadcast();
+    final targetEvent = event ?? '*';
+    void handler(dynamic data) {
+      if (!controller.isClosed) {
+        if (data is T) {
+          controller.add(data);
+        } else if (T == dynamic) {
+          controller.add(data as T);
+        }
+      }
+    }
+
+    on(targetEvent, handler);
+    controller.onCancel = () {
+      off(targetEvent, handler);
+      controller.close();
+    };
+    return controller.stream;
+  }
+
+  /// Stream of connection state changes.
+  Stream<WebSocketConnectionState> get stateStream =>
+      stream<WebSocketConnectionState>('state_change');
 
   void _handleDisconnect([dynamic error]) {
     if (_state == WebSocketConnectionState.disconnected) return;

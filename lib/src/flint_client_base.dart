@@ -31,26 +31,25 @@ typedef ProgressCallback = void Function(int sent, int total);
 
 /// Intercepts HTTP requests before they are sent.
 typedef RequestInterceptor = Future<void> Function(HttpClientRequest request);
-typedef ContextualRequestInterceptor =
-    Future<void> Function(HttpClientRequest request, RequestContext context);
+typedef ContextualRequestInterceptor = Future<void> Function(
+    HttpClientRequest request, RequestContext context);
 
 /// Intercepts HTTP responses after they are received.
-typedef ResponseInterceptor =
-    Future<void> Function(HttpClientResponse response);
-typedef ContextualResponseInterceptor =
-    Future<void> Function(HttpClientResponse response, RequestContext context);
+typedef ResponseInterceptor = Future<void> Function(
+    HttpClientResponse response);
+typedef ContextualResponseInterceptor = Future<void> Function(
+    HttpClientResponse response, RequestContext context);
 
 /// Parses JSON responses into a strongly-typed object [T].
 typedef JsonParser<T> = T Function(dynamic json);
-typedef RequestDoneCallback<T> =
-    void Function(FlintResponse<T> response, FlintError? error);
-typedef HookErrorHandler =
-    void Function(
-      String hookName,
-      Object error,
-      StackTrace stackTrace,
-      RequestContext context,
-    );
+typedef RequestDoneCallback<T> = void Function(
+    FlintResponse<T> response, FlintError? error);
+typedef HookErrorHandler = void Function(
+  String hookName,
+  Object error,
+  StackTrace stackTrace,
+  RequestContext context,
+);
 
 /// A powerful HTTP client for making requests to REST APIs with
 /// support for JSON, file uploads/downloads, progress tracking, caching, and retries.
@@ -151,36 +150,33 @@ class FlintClient {
     this.debug = false,
     this.withCredentials = false,
     this.statusCodeConfig = const StatusCodeConfig(),
-  }) : cacheStore = cacheStore ?? MemoryCacheStore(),
-       defaultCacheConfig = defaultCacheConfig ?? const CacheConfig(),
-       // CHANGED: Default to no retries unless explicitly configured
-       defaultRetryConfig = defaultRetryConfig ?? RetryConfig.noRetry,
-       bodySerializers =
-           bodySerializers ??
-           const [
-             FormUrlEncodedBodySerializer(),
-             XmlBodySerializer(),
-             JsonBodySerializer(),
-           ],
-       responseSerializers =
-           responseSerializers ??
-           const [
-             JsonResponseSerializer(),
-             TextResponseSerializer(),
-             BinaryResponseSerializer(),
-           ],
-       redactedHeaders =
-           redactedHeaders ??
-           const {
-             'authorization',
-             'cookie',
-             'set-cookie',
-             'x-api-key',
-             'proxy-authorization',
-           },
-       _client = HttpClient()
-         ..connectionTimeout = timeout
-         ..idleTimeout = timeout {
+  })  : cacheStore = cacheStore ?? MemoryCacheStore(),
+        defaultCacheConfig = defaultCacheConfig ?? const CacheConfig(),
+        // CHANGED: Default to no retries unless explicitly configured
+        defaultRetryConfig = defaultRetryConfig ?? RetryConfig.noRetry,
+        bodySerializers = bodySerializers ??
+            const [
+              FormUrlEncodedBodySerializer(),
+              XmlBodySerializer(),
+              JsonBodySerializer(),
+            ],
+        responseSerializers = responseSerializers ??
+            const [
+              JsonResponseSerializer(),
+              TextResponseSerializer(),
+              BinaryResponseSerializer(),
+            ],
+        redactedHeaders = redactedHeaders ??
+            const {
+              'authorization',
+              'cookie',
+              'set-cookie',
+              'x-api-key',
+              'proxy-authorization',
+            },
+        _client = HttpClient()
+          ..connectionTimeout = timeout
+          ..idleTimeout = timeout {
     _logger = FlintLogger(debug: debug, redactedHeaders: this.redactedHeaders);
     _retryPolicy = const RetryPolicy();
     _cacheLayer = CacheLayer(
@@ -263,6 +259,23 @@ class FlintClient {
       statusCodeConfig: statusCodeConfig ?? this.statusCodeConfig,
       lifecycleHooks: lifecycleHooks ?? this.lifecycleHooks,
     );
+  }
+
+  /// Creates a copy of this client with an updated Bearer token.
+  FlintClient withBearerToken(String? token) {
+    final nextHeaders = Map<String, String>.from(headers);
+    if (token != null && token.isNotEmpty) {
+      nextHeaders['Authorization'] = 'Bearer $token';
+    } else {
+      nextHeaders.remove('Authorization');
+    }
+    return copyWith(headers: nextHeaders);
+  }
+
+  /// Creates a copy of this client with merged headers.
+  FlintClient withHeaders(Map<String, String> extraHeaders) {
+    final nextHeaders = {...headers, ...extraHeaders};
+    return copyWith(headers: nextHeaders);
   }
 
   /// Ensures that [baseUrl] is set before making a request.
@@ -576,8 +589,7 @@ class FlintClient {
       path = _buildPathWithQuery(path, mergedQuery);
     }
 
-    final RequestDoneCallback<T>? effectiveOnDone =
-        opts.onDone ??
+    final RequestDoneCallback<T>? effectiveOnDone = opts.onDone ??
         (onDone != null ? (response, error) => onDone!(response, error) : null);
 
     return _request<T>(
@@ -746,8 +758,7 @@ class FlintClient {
     _ensureNotDisposed();
     final effectiveStatusConfig = statusConfig ?? statusCodeConfig;
     final requestUrl = Uri.parse('$baseUrl$path');
-    final requestContext =
-        context ??
+    final requestContext = context ??
         RequestContext(method: method.toUpperCase(), url: requestUrl);
     final requestStopwatch = Stopwatch()..start();
     requestContext.startedAt = DateTime.now();
@@ -971,8 +982,7 @@ class FlintClient {
     final requestContext =
         context ?? RequestContext(method: method.toUpperCase(), url: url);
     final effectiveCacheConfig = cacheConfig ?? defaultCacheConfig;
-    final shouldCache =
-        effectiveCacheConfig.maxAge > Duration.zero &&
+    final shouldCache = effectiveCacheConfig.maxAge > Duration.zero &&
         (_isCacheableByDefault(method) || cacheConfig != null);
 
     String? cacheKey;
